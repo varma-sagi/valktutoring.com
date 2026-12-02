@@ -1,0 +1,67 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --m3-brand-blue: #4285F4;
+  --m3-brand-red: #EA4335;
+  --m3-brand-yellow: #FBBC05;
+  --m3-brand-green: #34A853;
+  --m3-primary: #1A73E8;
+  --m3-surface: #F8F9FA;
+  --m3-on-surface: #1F1F1F;
+  --m3-outline-variant: #DADCE0;
+  --m3-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@layer base {
+  html {
+    font-family: 'Google Sans', 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #F8F9FA;
+    color: #1F1F1F;
+  }
+
+  body {
+    @apply bg-m3-surface text-m3-on-surface antialiased selection:bg-m3-primary-container selection:text-m3-on-primary-container;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    @apply outline-none ring-2 ring-m3-primary ring-offset-2 ring-offset-white;
+  }
+}
+
+@layer utilities {
+  .m3-google-bar {
+    background: linear-gradient(
+      90deg,
+      #4285F4 0%,
+      #4285F4 25%,
+      #EA4335 25%,
+      #EA4335 50%,
+      #FBBC05 50%,
+      #FBBC05 75%,
+      #34A853 75%,
+      #34A853 100%
+    );
+  }
+
+  .pb-safe {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

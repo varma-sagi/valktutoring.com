@@ -1,0 +1,12 @@
+node_modules
+.git
+.github
+.local-data
+backups
+.DS_Store
+apps/web/.next
+apps/mobile
+*.log
+infra/aws-ec2/*.pem
+.env
+.env.aws

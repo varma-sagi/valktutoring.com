@@ -1,0 +1,17 @@
+{
+  "name": "@tutoring/worker",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@tutoring/adapters": "*",
+    "@tutoring/db": "*",
+    "@tutoring/shared": "*"
+  }
+}

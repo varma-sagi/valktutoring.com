@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.next/
+.expo/
+android/build/
+ios/build/
+coverage/
+.env
+.env.local
+.local-data/
+backups/
+*.log
+.DS_Store

@@ -1,0 +1,21 @@
+FROM node:22-alpine AS builder
+WORKDIR /app
+COPY package.json tsconfig.base.json ./
+COPY packages ./packages
+COPY apps/worker ./apps/worker
+RUN npm install --no-audit --no-fund --workspaces=false && \
+    npm install --no-audit --no-fund -w @tutoring/shared -w @tutoring/db -w @tutoring/adapters -w @tutoring/worker && \
+    npm -w @tutoring/shared run build && \
+    npm -w @tutoring/db run build && \
+    npm -w @tutoring/adapters run build && \
+    npm -w @tutoring/worker run build
+
+FROM node:22-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=builder /app/package.json ./
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/packages ./packages
+COPY --from=builder /app/apps/worker/package.json ./apps/worker/
+COPY --from=builder /app/apps/worker/dist ./apps/worker/dist
+CMD ["node", "apps/worker/dist/index.js"]

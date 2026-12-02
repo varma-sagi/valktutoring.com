@@ -1,0 +1,94 @@
+{
+  "family": "lumina-tutoring-platform",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "1024",
+  "memory": "2048",
+  "executionRoleArn": "arn:aws:iam::REPLACE_ACCOUNT_ID:role/ecsTaskExecutionRole",
+  "taskRoleArn": "arn:aws:iam::REPLACE_ACCOUNT_ID:role/luminaEcsTaskRole",
+  "containerDefinitions": [
+    {
+      "name": "lumina-api",
+      "image": "REPLACE_ECR_URI/lumina-api:latest",
+      "essential": true,
+      "portMappings": [{ "containerPort": 4000, "protocol": "tcp" }],
+      "environment": [
+        { "name": "NODE_ENV", "value": "production" },
+        { "name": "ALLOW_MOCK_PROVIDERS", "value": "false" },
+        { "name": "ALLOW_DEV_AUTH_BYPASS", "value": "false" },
+        { "name": "PG_SSL", "value": "true" },
+        { "name": "STORAGE_PROVIDER_MODE", "value": "S3_PRIVATE" }
+      ],
+      "secrets": [
+        { "name": "DATABASE_URL", "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:lumina/prod:DATABASE_URL::" },
+        { "name": "SESSION_SECRET", "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:lumina/prod:SESSION_SECRET::" },
+        { "name": "PAYMENT_WEBHOOK_SECRET", "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:lumina/prod:PAYMENT_WEBHOOK_SECRET::" },
+        { "name": "ESIGN_WEBHOOK_SECRET", "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:lumina/prod:ESIGN_WEBHOOK_SECRET::" },
+        { "name": "VIDEO_WEBHOOK_SECRET", "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:lumina/prod:VIDEO_WEBHOOK_SECRET::" },
+        { "name": "VIDEO_SIGNING_SECRET", "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:lumina/prod:VIDEO_SIGNING_SECRET::" },
+        { "name": "DRM_SIGNING_SECRET", "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:lumina/prod:DRM_SIGNING_SECRET::" },
+        { "name": "S3_PRIVATE_BUCKET", "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:lumina/prod:S3_PRIVATE_BUCKET::" }
+      ],
+      "healthCheck": {
+        "command": ["CMD-SHELL", "wget -qO- http://localhost:4000/health || exit 1"],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/lumina-api",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "ecs"
+        }
+      }
+    },
+    {
+      "name": "lumina-worker",
+      "image": "REPLACE_ECR_URI/lumina-worker:latest",
+      "essential": true,
+      "environment": [
+        { "name": "NODE_ENV", "value": "production" },
+        { "name": "ALLOW_MOCK_PROVIDERS", "value": "false" },
+        { "name": "PG_SSL", "value": "true" }
+      ],
+      "secrets": [
+        { "name": "DATABASE_URL", "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:lumina/prod:DATABASE_URL::" },
+        { "name": "SESSION_SECRET", "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:lumina/prod:SESSION_SECRET::" },
+        { "name": "PAYMENT_WEBHOOK_SECRET", "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:lumina/prod:PAYMENT_WEBHOOK_SECRET::" },
+        { "name": "ESIGN_WEBHOOK_SECRET", "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:lumina/prod:ESIGN_WEBHOOK_SECRET::" },
+        { "name": "VIDEO_WEBHOOK_SECRET", "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:lumina/prod:VIDEO_WEBHOOK_SECRET::" },
+        { "name": "VIDEO_SIGNING_SECRET", "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:lumina/prod:VIDEO_SIGNING_SECRET::" },
+        { "name": "DRM_SIGNING_SECRET", "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:lumina/prod:DRM_SIGNING_SECRET::" },
+        { "name": "S3_PRIVATE_BUCKET", "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT:secret:lumina/prod:S3_PRIVATE_BUCKET::" }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/lumina-worker",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "ecs"
+        }
+      }
+    },
+    {
+      "name": "lumina-web",
+      "image": "REPLACE_ECR_URI/lumina-web:latest",
+      "essential": true,
+      "portMappings": [{ "containerPort": 3000, "protocol": "tcp" }],
+      "environment": [
+        { "name": "NODE_ENV", "value": "production" },
+        { "name": "NEXT_PUBLIC_API_URL", "value": "https://api.luminatutoring.example" }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/lumina-web",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "ecs"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-valk}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-valk_tutoring}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-valk} -d ${POSTGRES_DB:-valk_tutoring}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  api:
+    build:
+      context: ../..
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      ALLOW_MOCK_PROVIDERS: "true"
+      PORT: "4000"
+      HOST: "0.0.0.0"
+      DATABASE_URL: postgres://${POSTGRES_USER:-valk}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-valk_tutoring}
+      PUBLIC_WEB_URL: https://${DOMAIN}
+      PUBLIC_API_URL: https://${DOMAIN}
+      PUBLIC_WS_URL: wss://${DOMAIN}/ws/classroom
+      STORAGE_LOCAL_DIR: /app/.local-data/storage
+      AWS_REGION: ${AWS_REGION:-ap-south-1}
+      STORAGE_PROVIDER_MODE: ${STORAGE_PROVIDER_MODE:-LOCAL_PRIVATE}
+      S3_PRIVATE_BUCKET: ${S3_PRIVATE_BUCKET:-}
+      EMAIL_PROVIDER_MODE: ${EMAIL_PROVIDER_MODE:-MOCK}
+      SES_FROM_EMAIL: ${SES_FROM_EMAIL:-noreply@valktutoring.com}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-VALK Tutoring}
+      HOURS_APPROVAL_MANAGER_EMAIL: ${HOURS_APPROVAL_MANAGER_EMAIL:-manager@valktutoring.com}
+      SESSION_SECRET: ${SESSION_SECRET}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET}
+      ESIGN_WEBHOOK_SECRET: ${ESIGN_WEBHOOK_SECRET}
+      VIDEO_SIGNING_SECRET: ${VIDEO_SIGNING_SECRET}
+      VIDEO_WEBHOOK_SECRET: ${VIDEO_WEBHOOK_SECRET}
+      DRM_SIGNING_SECRET: ${DRM_SIGNING_SECRET}
+    volumes:
+      - app_storage:/app/.local-data/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ../..
+      dockerfile: Dockerfile.worker
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      ALLOW_MOCK_PROVIDERS: "true"
+      DATABASE_URL: postgres://${POSTGRES_USER:-valk}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-valk_tutoring}
+      PUBLIC_WEB_URL: https://${DOMAIN}
+      PUBLIC_API_URL: https://${DOMAIN}
+      STORAGE_LOCAL_DIR: /app/.local-data/storage
+      AWS_REGION: ${AWS_REGION:-ap-south-1}
+      STORAGE_PROVIDER_MODE: ${STORAGE_PROVIDER_MODE:-LOCAL_PRIVATE}
+      S3_PRIVATE_BUCKET: ${S3_PRIVATE_BUCKET:-}
+      EMAIL_PROVIDER_MODE: ${EMAIL_PROVIDER_MODE:-MOCK}
+      SES_FROM_EMAIL: ${SES_FROM_EMAIL:-noreply@valktutoring.com}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-VALK Tutoring}
+      HOURS_APPROVAL_MANAGER_EMAIL: ${HOURS_APPROVAL_MANAGER_EMAIL:-manager@valktutoring.com}
+      SESSION_SECRET: ${SESSION_SECRET}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET}
+      ESIGN_WEBHOOK_SECRET: ${ESIGN_WEBHOOK_SECRET}
+      VIDEO_SIGNING_SECRET: ${VIDEO_SIGNING_SECRET}
+      VIDEO_WEBHOOK_SECRET: ${VIDEO_WEBHOOK_SECRET}
+      DRM_SIGNING_SECRET: ${DRM_SIGNING_SECRET}
+    volumes:
+      - app_storage:/app/.local-data/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ../..
+      dockerfile: Dockerfile.web
+      args:
+        NEXT_PUBLIC_API_URL: ""
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+    depends_on:
+      - api
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+      - web
+
+volumes:
+  pgdata:
+  app_storage:
+  caddy_data:
+  caddy_config:

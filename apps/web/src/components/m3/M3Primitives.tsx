@@ -83,21 +83,21 @@ export function M3Card({
         : 'bg-white border border-m3-outline-variant';
 
   const accentBar =
-    accent === 'blue'
-      ? 'bg-m3-brand-blue'
-      : accent === 'green'
-        ? 'bg-m3-brand-green'
-        : accent === 'yellow'
-          ? 'bg-m3-brand-yellow'
+    accent === 'google'
+      ? 'm3-google-bar'
+      : accent === 'blue'
+        ? 'bg-m3-primary'
+        : accent === 'green' || accent === 'yellow'
+          ? 'bg-m3-primary/45'
           : accent === 'red'
-            ? 'bg-m3-brand-red'
-            : accent === 'google'
-              ? 'm3-google-bar'
-              : null;
+            ? 'bg-m3-primary/30'
+            : null;
 
   return (
-    <div className={`rounded-m3-xl overflow-hidden transition duration-200 ease-m3 ${base} ${className}`}>
-      {accentBar && <div className={`h-1.5 w-full ${accentBar}`} aria-hidden="true" />}
+    <div className={`relative rounded-m3-xl overflow-hidden transition duration-200 ease-m3 ${base} ${className}`}>
+      {accentBar && (
+        <div className={`pointer-events-none absolute top-0 inset-x-0 h-1 ${accentBar}`} aria-hidden="true" />
+      )}
       {children}
     </div>
   );

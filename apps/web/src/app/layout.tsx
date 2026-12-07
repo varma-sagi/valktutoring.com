@@ -9,11 +9,11 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
   icons: {
     icon: [
-      { url: '/favicon.ico?v=10', sizes: 'any' },
-      { url: '/icon-192.png?v=10', type: 'image/png', sizes: '192x192' },
+      { url: '/favicon.ico?v=12', sizes: 'any' },
+      { url: '/icon-192.png?v=12', type: 'image/png', sizes: '192x192' },
     ],
-    shortcut: '/favicon.ico?v=10',
-    apple: '/icon-192.png?v=10',
+    shortcut: '/favicon.ico?v=12',
+    apple: '/icon-192.png?v=12',
   },
 };
 

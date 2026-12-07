@@ -357,6 +357,7 @@ export function registerClassroomAndReplayRoutes(app: FastifyInstance, ctx: AppC
       teacherName: nameMap.get(booking.teacher_user_id) ?? 'Teacher',
       learnerId: booking.learner_user_id,
       learnerName: nameMap.get(booking.learner_user_id) ?? 'Student',
+      sessionExpectationNotes: booking.session_expectation_notes ?? null,
       recordingStatus: session.recording_status ?? 'NOT_STARTED',
       recordingConsentMode: policies.recordingConsentMode,
       learnerContext,

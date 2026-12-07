@@ -351,7 +351,7 @@ export default function StaffPortalPage() {
       {/* M3 Pill Tabs */}
       <div
         role="tablist"
-        className="flex flex-wrap gap-1.5 bg-white p-1.5 rounded-2xl sm:rounded-full border border-m3-outline-variant/70 shadow-m3-1 w-fit text-xs"
+        className="flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-m3-outline-variant/70 shadow-m3-1 w-fit max-w-full text-xs"
       >
         {(
           [

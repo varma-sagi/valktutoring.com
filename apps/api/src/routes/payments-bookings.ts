@@ -9,6 +9,7 @@ import {
   generateCalendarIcs,
   isValidIanaTimeZone,
   rescheduleBookingSchema,
+  updateBookingExpectationsSchema,
   type LedgerEntryType,
 } from '@tutoring/shared';
 import { requireAuth, requirePermission } from '../auth.js';
@@ -365,10 +366,23 @@ export function registerPaymentsAndBookingsRoutes(app: FastifyInstance, ctx: App
 
         // Insert booking — DB trigger `trg_prevent_overlapping_bookings` enforces zero overlap for teacher & learner!
         const bookingId = crypto.randomUUID();
+        const expectationNotes = d.sessionExpectationNotes?.trim() || null;
         await tx.query(
-          `INSERT INTO bookings (id, learner_user_id, booked_by_user_id, teacher_user_id, subject, starts_at_utc, ends_at_utc, duration_minutes, status)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'CONFIRMED')`,
-          [bookingId, learnerId, req.authUser!.id, d.teacherId, d.subject, d.startsAtUtc, d.endsAtUtc, durationMinutes]
+          `INSERT INTO bookings (
+             id, learner_user_id, booked_by_user_id, teacher_user_id, subject,
+             starts_at_utc, ends_at_utc, duration_minutes, status, session_expectation_notes
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'CONFIRMED',$9)`,
+          [
+            bookingId,
+            learnerId,
+            req.authUser!.id,
+            d.teacherId,
+            d.subject,
+            d.startsAtUtc,
+            d.endsAtUtc,
+            durationMinutes,
+            expectationNotes,
+          ]
         );
 
         // Create private classroom session record
@@ -410,6 +424,7 @@ export function registerPaymentsAndBookingsRoutes(app: FastifyInstance, ctx: App
           endsAtUtc: d.endsAtUtc,
           durationMinutes,
           status: 'CONFIRMED',
+          sessionExpectationNotes: expectationNotes,
           viewerDisplay: display,
           deepLink: `${ctx.adapters.config.mobileDeepLinkScheme}classroom/${bookingId}`,
           webLink: `${ctx.adapters.config.publicWebUrl}/classroom/${bookingId}`,
@@ -426,6 +441,8 @@ export function registerPaymentsAndBookingsRoutes(app: FastifyInstance, ctx: App
 
         return {
           payload,
+          expectationNotes,
+          learnerName: learnerRes.rows[0]?.full_name ?? 'Student',
           learnerEmail: learnerRes.rows[0]?.email,
           learnerTz: learnerRes.rows[0]?.iana_time_zone ?? 'America/Toronto',
           teacherEmail: teacherRes.rows[0].email,
@@ -439,22 +456,45 @@ export function registerPaymentsAndBookingsRoutes(app: FastifyInstance, ctx: App
           .trim()
           .replace(/[^a-zA-Z0-9]+/g, '-')
           .replace(/^-|-$/g, '') || 'Tutoring';
+      const notesIcsSuffix = outcome.expectationNotes
+        ? ` Student Session Expectations: ${outcome.expectationNotes}`
+        : '';
       const learnerIcs = generateCalendarIcs({
         bookingId: outcome.payload.id,
         summary: `${d.subject} session on VALK`,
-        description: `${d.subject} session on VALK platform with ${outcome.payload.teacherName} (Value-Added Learning for Kids).`,
+        description: `${d.subject} session on VALK platform with ${outcome.payload.teacherName} (Value-Added Learning for Kids).${notesIcsSuffix}`,
         startsAtUtcIso: d.startsAtUtc,
         endsAtUtcIso: d.endsAtUtc,
         viewerTimeZone: outcome.learnerTz,
         joinDeepLink: outcome.payload.webLink,
       });
+      const teacherIcs = generateCalendarIcs({
+        bookingId: outcome.payload.id,
+        summary: `Teaching ${d.subject} — ${outcome.learnerName} on VALK`,
+        description: `1-on-1 ${d.subject} session with ${outcome.learnerName} on VALK.${notesIcsSuffix}`,
+        startsAtUtcIso: d.startsAtUtc,
+        endsAtUtcIso: d.endsAtUtc,
+        viewerTimeZone: outcome.teacherTz,
+        joinDeepLink: outcome.payload.webLink,
+      });
+
+      const learnerTimeLabel = formatSessionForTimeZone(d.startsAtUtc, d.endsAtUtc, outcome.learnerTz).fullLabel;
+      const teacherTimeLabel = formatSessionForTimeZone(d.startsAtUtc, d.endsAtUtc, outcome.teacherTz).fullLabel;
+
+      const learnerBody = outcome.expectationNotes
+        ? `Your ${d.subject} session with ${outcome.payload.teacherName} is confirmed for ${learnerTimeLabel}.\n\nYour Session Expectations (shared with your teacher):\n${outcome.expectationNotes}`
+        : `Your ${d.subject} session with ${outcome.payload.teacherName} is confirmed for ${learnerTimeLabel}.`;
+
+      const teacherBody = outcome.expectationNotes
+        ? `New ${d.subject} session booked by ${outcome.learnerName} for ${teacherTimeLabel}.\n\nStudent Session Expectations / Preparation Notes:\n${outcome.expectationNotes}\n\nPlease review these topics and clarifications ahead of the session so you can come prepared. Join link: ${outcome.payload.webLink}`
+        : `New ${d.subject} session booked by ${outcome.learnerName} for ${teacherTimeLabel}. Join link: ${outcome.payload.webLink}`;
 
       await Promise.all([
         ctx.notifyUser({
           userId: learnerId,
           channel: 'EMAIL',
           title: `Booking Confirmed: ${d.subject} session on VALK`,
-          body: `Your session is confirmed for ${formatSessionForTimeZone(d.startsAtUtc, d.endsAtUtc, outcome.learnerTz).fullLabel}.`,
+          body: learnerBody,
           deepLink: outcome.payload.deepLink,
           emailTo: outcome.learnerEmail,
           icsAttachment: { filename: `${safeSubjectSlug}-session-on-VALK.ics`, content: learnerIcs },
@@ -462,10 +502,11 @@ export function registerPaymentsAndBookingsRoutes(app: FastifyInstance, ctx: App
         ctx.notifyUser({
           userId: d.teacherId,
           channel: 'EMAIL',
-          title: `New Booking Confirmed: ${d.subject}`,
-          body: `Session confirmed for ${formatSessionForTimeZone(d.startsAtUtc, d.endsAtUtc, outcome.teacherTz).fullLabel}.`,
+          title: `New Booking Confirmed: ${d.subject} with ${outcome.learnerName}`,
+          body: teacherBody,
           deepLink: outcome.payload.deepLink,
           emailTo: outcome.teacherEmail,
+          icsAttachment: { filename: `${safeSubjectSlug}-teaching-on-VALK.ics`, content: teacherIcs },
         }),
         scheduleClassRemindersForBooking(ctx, outcome.payload.id),
       ]);
@@ -540,8 +581,9 @@ export function registerPaymentsAndBookingsRoutes(app: FastifyInstance, ctx: App
         await tx.query(
           `INSERT INTO bookings (
              id, learner_user_id, booked_by_user_id, teacher_user_id, subject,
-             starts_at_utc, ends_at_utc, duration_minutes, status, rescheduled_from_booking_id
-           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'CONFIRMED',$9)`,
+             starts_at_utc, ends_at_utc, duration_minutes, status, rescheduled_from_booking_id,
+             session_expectation_notes
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'CONFIRMED',$9,$10)`,
           [
             replacementId,
             original.learner_user_id,
@@ -552,6 +594,7 @@ export function registerPaymentsAndBookingsRoutes(app: FastifyInstance, ctx: App
             newEndsAtUtc,
             newDuration,
             id,
+            original.session_expectation_notes ?? null,
           ]
         );
 
@@ -984,6 +1027,7 @@ export function registerPaymentsAndBookingsRoutes(app: FastifyInstance, ctx: App
         endedForEveryoneAt,
         sessionStarted,
         sessionPhase,
+        sessionExpectationNotes: b.session_expectation_notes ?? null,
         canJoinLive: user.role !== 'GUARDIAN' && b.status === 'CONFIRMED' && !endedForEveryoneAt,
         teacherConfirmationStatus: b.teacher_confirmation_status ?? 'PENDING',
         canCancelDirectly: cancelElig.canCancelDirectly,
@@ -996,6 +1040,74 @@ export function registerPaymentsAndBookingsRoutes(app: FastifyInstance, ctx: App
       };
     });
     return reply.send({ viewerTimeZone: zone, bookings });
+  });
+
+  // Update Session Expectation / Preparation Notes on a Confirmed Booking & Notify Teacher
+  app.patch('/api/v1/bookings/:id/expectations', { preHandler: requireAuth(ctx) }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const parsed = updateBookingExpectationsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() });
+    }
+
+    const access = await ctx.canAccessBooking(req.authUser!, id);
+    if (!access.allowed || !access.booking) return reply.code(403).send({ error: 'FORBIDDEN' });
+    const booking = access.booking;
+
+    const canEdit =
+      req.authUser!.id === booking.learner_user_id ||
+      ['OPS', 'ADMIN'].includes(req.authUser!.role) ||
+      (req.authUser!.role === 'GUARDIAN' && (await ctx.canActForLearner(req.authUser!, booking.learner_user_id, 'BOOK')));
+    if (!canEdit) {
+      return reply.code(403).send({ error: 'FORBIDDEN', message: 'Only the learner or authorized guardian can update session expectations' });
+    }
+    if (booking.status !== 'CONFIRMED') {
+      return reply.code(409).send({ error: 'BOOKING_NOT_CONFIRMED', message: 'Session expectations can only be updated on confirmed bookings' });
+    }
+
+    const nextNotes = parsed.data.sessionExpectationNotes.trim() || null;
+    await ctx.db.query(
+      `UPDATE bookings SET session_expectation_notes = $1, updated_at = NOW() WHERE id = $2`,
+      [nextNotes, id]
+    );
+
+    const [learnerRes, teacherRes] = await Promise.all([
+      ctx.db.query('SELECT full_name FROM users WHERE id = $1', [booking.learner_user_id]),
+      ctx.db.query('SELECT email, iana_time_zone FROM users WHERE id = $1', [booking.teacher_user_id]),
+    ]);
+    const learnerName = learnerRes.rows[0]?.full_name ?? 'Student';
+    const teacherEmail = teacherRes.rows[0]?.email;
+    const teacherTz = teacherRes.rows[0]?.iana_time_zone ?? 'America/Toronto';
+    const teacherTimeLabel = formatSessionForTimeZone(
+      new Date(booking.starts_at_utc).toISOString(),
+      new Date(booking.ends_at_utc).toISOString(),
+      teacherTz
+    ).fullLabel;
+
+    await Promise.all([
+      ctx.auditLog({
+        actorUserId: req.authUser!.id,
+        actorRole: req.authUser!.role,
+        action: 'BOOKING_EXPECTATIONS_UPDATED',
+        entityType: 'booking',
+        entityId: id,
+        oldValue: { sessionExpectationNotes: booking.session_expectation_notes ?? null },
+        newValue: { sessionExpectationNotes: nextNotes },
+        ipAddress: getClientIp(req),
+      }),
+      nextNotes
+        ? ctx.notifyUser({
+            userId: booking.teacher_user_id,
+            channel: 'EMAIL',
+            title: `Updated Session Expectations: ${booking.subject} with ${learnerName}`,
+            body: `${learnerName} updated their preparation notes for your ${booking.subject} class on ${teacherTimeLabel}.\n\nStudent Session Expectations / Preparation Notes:\n${nextNotes}\n\nJoin link: ${ctx.adapters.config.publicWebUrl}/classroom/${id}`,
+            deepLink: `/teacher`,
+            emailTo: teacherEmail,
+          })
+        : Promise.resolve(),
+    ]);
+
+    return reply.send({ ok: true, bookingId: id, sessionExpectationNotes: nextNotes });
   });
 
   // Download RFC 5545 Calendar Invite (.ics)
@@ -1015,10 +1127,13 @@ export function registerPaymentsAndBookingsRoutes(app: FastifyInstance, ctx: App
         .trim()
         .replace(/[^a-zA-Z0-9]+/g, '-')
         .replace(/^-|-$/g, '') || 'Tutoring';
+    const notesSuffix = b.session_expectation_notes
+      ? ` Student Session Expectations: ${b.session_expectation_notes}`
+      : '';
     const ics = generateCalendarIcs({
       bookingId: b.id,
       summary: `${b.subject} session on VALK`,
-      description: `${b.subject} session on VALK platform (Value-Added Learning for Kids).`,
+      description: `${b.subject} session on VALK platform (Value-Added Learning for Kids).${notesSuffix}`,
       startsAtUtcIso: new Date(b.starts_at_utc).toISOString(),
       endsAtUtcIso: new Date(b.ends_at_utc).toISOString(),
       viewerTimeZone: zone,

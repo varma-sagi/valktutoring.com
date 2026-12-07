@@ -22,17 +22,14 @@ export function ValkLogo({ size = 'md' }: { size?: 'md' | 'lg' }) {
     <div className="inline-flex items-center gap-1 leading-none select-none">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/valk-logo.png?v=10"
+        src="/valk-logo.png?v=12"
         alt=""
         aria-hidden="true"
         className={iconClass}
       />
       <div className="inline-flex flex-col leading-none">
-        <span className={lettersClass} aria-label="VALK">
-          <span className="text-m3-brand-blue">V</span>
-          <span className="text-m3-brand-red">A</span>
-          <span className="text-m3-brand-yellow">L</span>
-          <span className="text-m3-brand-green">K</span>
+        <span className={`${lettersClass} text-m3-primary`} aria-label="VALK">
+          VALK
         </span>
         <span className={taglineClass}>Value-Added Learning for Kids</span>
       </div>

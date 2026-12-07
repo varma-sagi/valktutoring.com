@@ -19,32 +19,24 @@ export default function PortalsOverviewPage() {
       num: '01',
       title: 'Register & Set Goals',
       desc: 'Create a student or linked guardian profile with subjects, curriculum, time zone, and learning preferences.',
-      accent: 'blue' as const,
-      iconBg: 'bg-m3-primary-container-soft text-m3-primary',
       Icon: Users,
     },
     {
       num: '02',
       title: 'Discover Vetted Teachers',
       desc: 'Browse educators cleared through sequential interviews and legal onboarding, or request a guided match.',
-      accent: 'red' as const,
-      iconBg: 'bg-m3-error-container-soft text-m3-error',
       Icon: Compass,
     },
     {
       num: '03',
       title: 'Buy Hours & Book Locally',
       desc: 'Purchase prepaid packages tracked in exact integer minutes. Book across Toronto, India, and global IANA zones.',
-      accent: 'yellow' as const,
-      iconBg: 'bg-m3-tertiary-container-soft text-m3-tertiary',
       Icon: CalendarCheck,
     },
     {
       num: '04',
       title: 'Join Live & Watch Replay',
       desc: 'Learn with synchronized whiteboards and Q&A, then review recordings, searchable transcripts, and private notes.',
-      accent: 'green' as const,
-      iconBg: 'bg-m3-secondary-container-soft text-m3-secondary',
       Icon: PlayCircle,
     },
   ];
@@ -76,7 +68,7 @@ export default function PortalsOverviewPage() {
               </Link>
               <Link
                 href="/register?role=teacher"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-m3-secondary text-white text-sm font-semibold hover:bg-m3-secondary-hover shadow-m3-1 transition"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-m3-primary-container-soft text-m3-on-primary-container text-sm font-semibold hover:bg-m3-primary-container transition"
               >
                 <GraduationCap className="w-4 h-4" aria-hidden="true" />
                 Teacher Applicant Registration
@@ -91,29 +83,29 @@ export default function PortalsOverviewPage() {
           </div>
 
           <div className="lg:col-span-5 grid grid-cols-2 gap-3.5">
-            <M3Card variant="elevated" accent="blue" className="p-5 space-y-2">
+            <M3Card variant="elevated" className="p-5 space-y-2">
               <div className="h-9 w-9 rounded-2xl bg-m3-primary-container-soft text-m3-primary flex items-center justify-center">
                 <Video className="w-4 h-4" aria-hidden="true" />
               </div>
               <div className="font-bold text-sm">Live 1-on-1 Studio</div>
               <p className="text-xs text-m3-on-surface-variant">Resizable video, multi-board whiteboard, and live Q&amp;A.</p>
             </M3Card>
-            <M3Card variant="elevated" accent="green" className="p-5 space-y-2">
-              <div className="h-9 w-9 rounded-2xl bg-m3-secondary-container-soft text-m3-secondary flex items-center justify-center">
+            <M3Card variant="elevated" className="p-5 space-y-2">
+              <div className="h-9 w-9 rounded-2xl bg-m3-primary-container-soft text-m3-primary flex items-center justify-center">
                 <PlayCircle className="w-4 h-4" aria-hidden="true" />
               </div>
               <div className="font-bold text-sm">Searchable Replays</div>
               <p className="text-xs text-m3-on-surface-variant">S3-persisted class recordings and voice-to-text transcripts.</p>
             </M3Card>
-            <M3Card variant="elevated" accent="yellow" className="p-5 space-y-2">
-              <div className="h-9 w-9 rounded-2xl bg-m3-tertiary-container-soft text-m3-tertiary flex items-center justify-center">
+            <M3Card variant="elevated" className="p-5 space-y-2">
+              <div className="h-9 w-9 rounded-2xl bg-m3-primary-container-soft text-m3-primary flex items-center justify-center">
                 <BookOpen className="w-4 h-4" aria-hidden="true" />
               </div>
               <div className="font-bold text-sm">Training &amp; Practice</div>
               <p className="text-xs text-m3-on-surface-variant">Versioned educator modules and isolated practice classroom.</p>
             </M3Card>
-            <M3Card variant="elevated" accent="red" className="p-5 space-y-2">
-              <div className="h-9 w-9 rounded-2xl bg-m3-error-container-soft text-m3-error flex items-center justify-center">
+            <M3Card variant="elevated" className="p-5 space-y-2">
+              <div className="h-9 w-9 rounded-2xl bg-m3-primary-container-soft text-m3-primary flex items-center justify-center">
                 <ShieldCheck className="w-4 h-4" aria-hidden="true" />
               </div>
               <div className="font-bold text-sm">RBAC &amp; Audit Trail</div>
@@ -142,9 +134,9 @@ export default function PortalsOverviewPage() {
             </div>
           </M3Card>
 
-          <M3Card variant="elevated" accent="green" className="flex flex-col">
+          <M3Card variant="elevated" accent="blue" className="flex flex-col">
             <div className="p-6 flex flex-col flex-1 gap-3">
-              <M3Chip tone="green" className="w-fit">Educators &amp; Applicants</M3Chip>
+              <M3Chip tone="neutral" className="w-fit">Educators &amp; Applicants</M3Chip>
               <h3 className="text-lg font-bold text-m3-on-surface">Recruitment, Training &amp; Teaching</h3>
               <p className="text-sm text-m3-on-surface-variant flex-1">
                 Register an applicant account, verify email, submit EOI, complete assessments &amp; training, test in the Practice Classroom, and teach live.
@@ -152,7 +144,7 @@ export default function PortalsOverviewPage() {
               <div className="flex flex-wrap gap-3 pt-2">
                 <Link
                   href="/register?role=teacher"
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-m3-secondary hover:underline"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-m3-primary hover:underline"
                 >
                   <GraduationCap className="w-4 h-4" aria-hidden="true" />
                   Applicant Account <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -167,16 +159,16 @@ export default function PortalsOverviewPage() {
             </div>
           </M3Card>
 
-          <M3Card variant="elevated" accent="yellow" className="flex flex-col">
+          <M3Card variant="elevated" accent="blue" className="flex flex-col">
             <div className="p-6 flex flex-col flex-1 gap-3">
-              <M3Chip tone="yellow" className="w-fit">Operations, Recruitment, Legal &amp; Finance</M3Chip>
+              <M3Chip tone="neutral" className="w-fit">Operations, Recruitment, Legal &amp; Finance</M3Chip>
               <h3 className="text-lg font-bold text-m3-on-surface">MFA-Protected Staff Portal</h3>
               <p className="text-sm text-m3-on-surface-variant flex-1">
                 Least-privilege queues for screening, assessments, selection approval, training readiness, class operations monitoring, finance, and admin policies.
               </p>
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-m3-tertiary hover:underline pt-2"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-m3-primary hover:underline pt-2"
               >
                 Staff Sign-In (MFA Required) <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
@@ -191,11 +183,11 @@ export default function PortalsOverviewPage() {
           <h2 className="text-2xl font-bold text-m3-on-surface">Platform Lifecycle Overview</h2>
         </div>
         <div className="mt-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          {steps.map(({ num, title, desc, accent, iconBg, Icon }) => (
-            <M3Card key={num} variant="elevated" accent={accent}>
+          {steps.map(({ num, title, desc, Icon }) => (
+            <M3Card key={num} variant="elevated">
               <div className="p-6 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className={`h-10 w-10 rounded-2xl flex items-center justify-center ${iconBg}`}>
+                  <span className="h-10 w-10 rounded-2xl flex items-center justify-center bg-m3-primary-container-soft text-m3-primary">
                     <Icon className="w-5 h-5" aria-hidden="true" />
                   </span>
                   <span className="text-xs font-bold text-m3-outline">{num}</span>

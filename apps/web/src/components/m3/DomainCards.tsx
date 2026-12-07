@@ -1,13 +1,15 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   Award,
   Calendar,
   CalendarPlus,
   Clock,
+  FileText,
   Globe2,
+  Pencil,
   PlayCircle,
   Radio,
   RotateCcw,
@@ -201,6 +203,7 @@ export function UpcomingLessonCard({
   onRevertOutcome,
   onConfirmAttendance,
   onRequestChange,
+  onUpdateExpectations,
 }: {
   booking: any;
   roleView?: 'LEARNER' | 'TEACHER' | 'GUARDIAN';
@@ -211,7 +214,14 @@ export function UpcomingLessonCard({
   onRevertOutcome?: () => void;
   onConfirmAttendance?: (status: 'CONFIRMED' | 'UNABLE_TO_ATTEND') => void;
   onRequestChange?: () => void;
+  onUpdateExpectations?: (notes: string) => Promise<void> | void;
 }) {
+  const existingExpectations: string =
+    (booking.sessionExpectationNotes ?? booking.session_expectation_notes ?? '').trim();
+  const [editingNotes, setEditingNotes] = useState(false);
+  const [notesDraft, setNotesDraft] = useState(existingExpectations);
+  const [savingNotes, setSavingNotes] = useState(false);
+
   const isConfirmed = booking.status === 'CONFIRMED';
   const isCompleted = booking.status === 'COMPLETED';
   const isSessionEnded = isConfirmed && Boolean(booking.endedForEveryoneAt || booking.ended_for_everyone_at);
@@ -320,6 +330,84 @@ export function UpcomingLessonCard({
             </p>
           )}
         </div>
+
+        {(existingExpectations || (onUpdateExpectations && isConfirmed && !isSessionEnded)) && (
+          <div className="rounded-m3-md bg-m3-primary-container-soft/70 border border-m3-primary-container/80 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-m3-on-primary-container">
+                <FileText className="w-3.5 h-3.5 text-m3-primary shrink-0" aria-hidden="true" />
+                <span>
+                  {roleView === 'TEACHER' ? 'Student Session Expectations (Prep Notes)' : 'Session Expectations'}
+                </span>
+              </div>
+              {onUpdateExpectations && isConfirmed && !isSessionEnded && !editingNotes && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotesDraft(existingExpectations);
+                    setEditingNotes(true);
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-m3-primary hover:underline"
+                >
+                  <Pencil className="w-3 h-3" aria-hidden="true" />
+                  {existingExpectations ? 'Edit' : 'Add Prep Notes'}
+                </button>
+              )}
+            </div>
+
+            {editingNotes ? (
+              <div className="space-y-2">
+                <textarea
+                  rows={3}
+                  maxLength={1500}
+                  value={notesDraft}
+                  onChange={(e) => setNotesDraft(e.target.value)}
+                  placeholder="Specify topics you want to learn or clarifications needed from previous sessions..."
+                  className="w-full rounded-m3-md border border-m3-outline-variant bg-white px-3 py-2 text-xs text-m3-on-surface focus:outline-none focus:ring-2 focus:ring-m3-primary/30"
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-m3-on-surface-variant">{notesDraft.length}/1500</span>
+                  <div className="flex items-center gap-1.5">
+                    <M3Button
+                      type="button"
+                      variant="outlined"
+                      tone="neutral"
+                      size="sm"
+                      disabled={savingNotes}
+                      onClick={() => setEditingNotes(false)}
+                    >
+                      Cancel
+                    </M3Button>
+                    <M3Button
+                      type="button"
+                      tone="blue"
+                      size="sm"
+                      disabled={savingNotes}
+                      onClick={async () => {
+                        if (!onUpdateExpectations) return;
+                        setSavingNotes(true);
+                        try {
+                          await onUpdateExpectations(notesDraft.trim());
+                          setEditingNotes(false);
+                        } finally {
+                          setSavingNotes(false);
+                        }
+                      }}
+                    >
+                      {savingNotes ? 'Saving...' : 'Save & Notify Teacher'}
+                    </M3Button>
+                  </div>
+                </div>
+              </div>
+            ) : existingExpectations ? (
+              <p className="text-xs text-m3-on-surface leading-relaxed whitespace-pre-wrap">{existingExpectations}</p>
+            ) : (
+              <p className="text-[11px] text-m3-on-surface-variant">
+                Add specific topics or clarifications so your teacher can come prepared.
+              </p>
+            )}
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {canJoinLive && roleView !== 'GUARDIAN' && (

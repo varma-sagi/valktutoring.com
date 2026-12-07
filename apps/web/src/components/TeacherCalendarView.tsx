@@ -128,6 +128,12 @@ export function TeacherCalendarView({
                           <Clock className="w-3 h-3" />
                           {ev.viewerDisplay?.localTimeRange} {ev.viewerDisplay?.zoneAbbr}
                         </div>
+                        {ev.sessionExpectationNotes && (
+                          <div className="mt-1 rounded-m3-md bg-m3-primary-container-soft/70 border border-m3-primary-container/80 px-2.5 py-1.5 text-xs text-m3-on-surface">
+                            <span className="font-semibold text-m3-on-primary-container">Prep notes: </span>
+                            <span className="whitespace-pre-wrap">{ev.sessionExpectationNotes}</span>
+                          </div>
+                        )}
                       </div>
                       {ev.bookingId && ev.canJoinLive && (
                         <Link

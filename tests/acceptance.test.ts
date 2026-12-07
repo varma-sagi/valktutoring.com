@@ -3023,4 +3023,139 @@ describe('Lumina Tutoring Platform — End-to-End Acceptance Suite', () => {
     expect(serializedLogs).not.toContain('Password123!');
     expect(serializedLogs).not.toContain('mfa_secret');
   });
+
+  it('17. Booking Session Expectation Notes: Teacher Email Notification, Class Reminders, Live Update & Reschedule Preservation', async () => {
+    const studentToken = await loginAs(DEMO_USERS.student.email, DEMO_USERS.student.password);
+    const teacherToken = await loginAs(DEMO_USERS.teacherActive.email, DEMO_USERS.teacherActive.password);
+
+    // Spy on outgoing emails to verify teacher booking notification + reminders carry student prep notes
+    const sentEmails: Array<{ to: string; subject: string; text: string; ics?: string }> = [];
+    const origSendEmail = adapters.email.sendEmail.bind(adapters.email);
+    adapters.email.sendEmail = async (params) => {
+      sentEmails.push({
+        to: params.to,
+        subject: params.subject,
+        text: params.text,
+        ics: params.icsAttachment?.content,
+      });
+      return origSendEmail(params);
+    };
+
+    try {
+      const startMs = Date.now() + 240 * 3600_000;
+      const startsAtUtc = new Date(startMs).toISOString();
+      const endsAtUtc = new Date(startMs + 60 * 60_000).toISOString();
+      const initialNotes =
+        'Focus on Projectile Motion numericals from Chapter 4 and clarify 2 friction problems from last lesson.';
+
+      // 1. Student books a slot with session expectation notes
+      const bookRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/bookings',
+        headers: { authorization: `Bearer ${studentToken}` },
+        payload: {
+          teacherId: DEMO_USERS.teacherActive.id,
+          subject: 'Physics',
+          startsAtUtc,
+          endsAtUtc,
+          viewerTimeZone: 'America/Toronto',
+          sessionExpectationNotes: initialNotes,
+        },
+      });
+      expect(bookRes.statusCode).toBe(201);
+      const booked = bookRes.json();
+      expect(booked.sessionExpectationNotes).toBe(initialNotes);
+
+      // 2. Teacher receives immediate booking email + ICS invite containing the student's prep notes
+      const teacherBookingEmail = sentEmails.find(
+        (e) => e.to === DEMO_USERS.teacherActive.email && e.subject.includes('New Booking Confirmed')
+      );
+      expect(teacherBookingEmail).toBeDefined();
+      expect(teacherBookingEmail!.text).toContain(initialNotes);
+      expect(teacherBookingEmail!.ics).toContain('Projectile Motion numericals');
+
+      // 3. Teacher sees expectation notes in bookings list, calendar, and classroom join-token
+      const teacherBookings = await app.inject({
+        method: 'GET',
+        url: '/api/v1/bookings',
+        headers: { authorization: `Bearer ${teacherToken}` },
+      });
+      expect(teacherBookings.statusCode).toBe(200);
+      const foundBooking = teacherBookings.json().bookings.find((b: any) => b.id === booked.id);
+      expect(foundBooking?.sessionExpectationNotes).toBe(initialNotes);
+
+      const calRes = await app.inject({
+        method: 'GET',
+        url: '/api/v1/teacher/calendar',
+        headers: { authorization: `Bearer ${teacherToken}` },
+      });
+      expect(calRes.statusCode).toBe(200);
+      const calEvent = calRes.json().events.find((e: any) => e.bookingId === booked.id);
+      expect(calEvent?.sessionExpectationNotes).toBe(initialNotes);
+
+      const joinRes = await app.inject({
+        method: 'POST',
+        url: `/api/v1/sessions/${booked.id}/join-token`,
+        headers: { authorization: `Bearer ${teacherToken}` },
+        payload: { ignoreJoinWindowForTest: true },
+      });
+      expect(joinRes.statusCode).toBe(200);
+      expect(joinRes.json().sessionExpectationNotes).toBe(initialNotes);
+
+      // 4. Student updates expectation notes before class -> teacher receives email update
+      const updatedNotes =
+        'Updated focus: Circular Motion banking angle derivation + quick clarification on last week friction Q3.';
+      const patchRes = await app.inject({
+        method: 'PATCH',
+        url: `/api/v1/bookings/${booked.id}/expectations`,
+        headers: { authorization: `Bearer ${studentToken}` },
+        payload: { sessionExpectationNotes: updatedNotes },
+      });
+      expect(patchRes.statusCode).toBe(200);
+      expect(patchRes.json().sessionExpectationNotes).toBe(updatedNotes);
+
+      const teacherUpdateEmail = sentEmails.find(
+        (e) => e.to === DEMO_USERS.teacherActive.email && e.subject.includes('Updated Session Expectations')
+      );
+      expect(teacherUpdateEmail).toBeDefined();
+      expect(teacherUpdateEmail!.text).toContain(updatedNotes);
+
+      // 5. Class reminder dispatch delivers updated prep notes in teacher's reminder email
+      await db.query(
+        `UPDATE background_jobs
+         SET run_after = NOW() - INTERVAL '1 minute'
+         WHERE job_type = 'DISPATCH_CLASS_REMINDER' AND payload_json->>'bookingId' = $1`,
+        [booked.id]
+      );
+      await drainPendingJobs(db, adapters);
+
+      const teacherReminderEmail = sentEmails.find(
+        (e) => e.to === DEMO_USERS.teacherActive.email && e.subject.includes('Class Reminder: Physics')
+      );
+      expect(teacherReminderEmail).toBeDefined();
+      expect(teacherReminderEmail!.text).toContain(updatedNotes);
+
+      // 6. Rescheduling preserves session expectation notes on the replacement booking
+      const newStart = new Date(startMs + 24 * 3600_000).toISOString();
+      const newEnd = new Date(startMs + 25 * 3600_000).toISOString();
+      const reschRes = await app.inject({
+        method: 'POST',
+        url: `/api/v1/bookings/${booked.id}/reschedule`,
+        headers: { authorization: `Bearer ${studentToken}` },
+        payload: { newStartsAtUtc: newStart, newEndsAtUtc: newEnd, reason: 'Moving by 1 day' },
+      });
+      expect(reschRes.statusCode).toBe(200);
+      const newBookingId = reschRes.json().newBookingId;
+
+      const afterReschBookings = await app.inject({
+        method: 'GET',
+        url: '/api/v1/bookings',
+        headers: { authorization: `Bearer ${teacherToken}` },
+      });
+      const moved = afterReschBookings.json().bookings.find((b: any) => b.id === newBookingId);
+      expect(moved?.sessionExpectationNotes).toBe(updatedNotes);
+    } finally {
+      adapters.email.sendEmail = origSendEmail;
+    }
+  });
 });

@@ -402,7 +402,7 @@ export default function TeacherPortalPage() {
       <div
         role="tablist"
         aria-label="Teacher portal sections"
-        className="flex flex-wrap gap-2 bg-white p-1.5 rounded-2xl sm:rounded-full border border-m3-outline-variant/70 shadow-m3-1 w-fit"
+        className="flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-m3-outline-variant/70 shadow-m3-1 w-fit max-w-full"
       >
         <button
           type="button"

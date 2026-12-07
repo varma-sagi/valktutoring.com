@@ -8,6 +8,6 @@ coverage/
 .env
 .env.local
 .local-data/
-backups/
 *.log
 .DS_Store
+~$*.docx

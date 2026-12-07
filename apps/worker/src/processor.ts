@@ -47,10 +47,13 @@ export async function processNextJob(
         const { reminderId, bookingId, confirmToken } = claimed.payload_json;
         const rRes = await db.query(
           `SELECT r.*, b.status AS booking_status, b.subject, b.starts_at_utc, b.ends_at_utc,
+                  b.session_expectation_notes,
+                  lu.full_name AS learner_name,
                   u.email AS recipient_email, u.full_name AS recipient_name,
                   u.iana_time_zone AS recipient_tz, u.phone_number AS recipient_phone
            FROM class_reminders r
            JOIN bookings b ON b.id = r.booking_id
+           JOIN users lu ON lu.id = b.learner_user_id
            JOIN users u ON u.id = r.recipient_user_id
            WHERE r.id = $1`,
           [reminderId]
@@ -84,6 +87,10 @@ export async function processNextJob(
         const confirmUrl = confirmToken
           ? `${adapters.config.publicWebUrl}/teacher?confirmToken=${encodeURIComponent(confirmToken)}`
           : `${adapters.config.publicWebUrl}/classroom/${bookingId}`;
+        const prepNotes: string | null = rem.session_expectation_notes?.trim() || null;
+        const smsNotesSnippet = prepNotes
+          ? ` Prep notes: ${prepNotes.length > 140 ? `${prepNotes.slice(0, 137)}...` : prepNotes}`
+          : '';
 
         const tryChannel = async (
           channel: string
@@ -92,7 +99,10 @@ export async function processNextJob(
             if (!rem.recipient_phone) return { ok: false, error: 'NO_PHONE_NUMBER' };
             const res = await adapters.smsVoice.sendSms({
               toPhone: rem.recipient_phone,
-              body: `VALK Reminder: ${rem.subject} class at ${display.fullLabel}. Confirm attendance: ${confirmUrl}`,
+              body:
+                rem.recipient_role === 'TEACHER'
+                  ? `VALK Reminder: ${rem.subject} with ${rem.learner_name} at ${display.fullLabel}.${smsNotesSnippet} Confirm attendance: ${confirmUrl}`
+                  : `VALK Reminder: ${rem.subject} class at ${display.fullLabel}. Join: ${adapters.config.publicWebUrl}/classroom/${bookingId}`,
               reminderId,
             });
             return { ok: res.delivered, providerMessageId: res.providerMessageId, error: res.error };
@@ -108,14 +118,28 @@ export async function processNextJob(
             return { ok: res.delivered, providerMessageId: res.providerMessageId, error: res.error };
           }
           if (channel === 'EMAIL') {
+            const emailText =
+              rem.recipient_role === 'TEACHER'
+                ? `Reminder: Your ${rem.subject} class with ${rem.learner_name} starts at ${display.fullLabel}.${
+                    prepNotes
+                      ? `\n\nStudent Session Expectations / Preparation Notes:\n${prepNotes}\n\nPlease review these topics ahead of class so you can come prepared.`
+                      : ''
+                  }\n\nConfirm attendance: ${confirmUrl}\nJoin classroom: ${adapters.config.publicWebUrl}/classroom/${bookingId}`
+                : `Reminder for ${rem.subject} at ${display.fullLabel}.${
+                    prepNotes ? `\n\nYour Session Expectations:\n${prepNotes}` : ''
+                  }\n\nJoin classroom: ${adapters.config.publicWebUrl}/classroom/${bookingId}`;
             const res = await adapters.email.sendEmail({
               to: rem.recipient_email,
               subject: `Class Reminder: ${rem.subject} (${display.localTimeRange})`,
-              text: `Reminder for ${rem.subject} at ${display.fullLabel}. ${rem.recipient_role === 'TEACHER' ? `Confirm attendance: ${confirmUrl}` : `Join: ${adapters.config.publicWebUrl}/classroom/${bookingId}`}`,
+              text: emailText,
             });
             return { ok: true, providerMessageId: res.messageId };
           }
           // PUSH / IN_APP
+          const inAppBody =
+            rem.recipient_role === 'TEACHER' && prepNotes
+              ? `Starts at ${display.fullLabel} with ${rem.learner_name}. Student prep notes: ${prepNotes}`
+              : `Starts at ${display.fullLabel}.`;
           await db.query(
             `INSERT INTO notifications (id, user_id, channel, title, body, deep_link, status)
              VALUES ($1,$2,$3,$4,$5,$6,'SENT')`,
@@ -124,7 +148,7 @@ export async function processNextJob(
               rem.recipient_user_id,
               channel === 'PUSH' ? 'PUSH' : 'IN_APP',
               `Upcoming Class: ${rem.subject}`,
-              `Starts at ${display.fullLabel}.`,
+              inAppBody,
               rem.recipient_role === 'TEACHER' ? '/teacher' : '/student',
             ]
           );
@@ -235,7 +259,7 @@ export async function processNextJob(
       case 'SEND_BOOKING_REMINDER': {
         const { bookingId, minutesBefore } = claimed.payload_json;
         const bRes = await db.query(
-          `SELECT b.*, lu.email AS learner_email, lu.iana_time_zone AS learner_tz,
+          `SELECT b.*, lu.full_name AS learner_name, lu.email AS learner_email, lu.iana_time_zone AS learner_tz,
                   tu.email AS teacher_email, tu.iana_time_zone AS teacher_tz
            FROM bookings b
            JOIN users lu ON lu.id = b.learner_user_id
@@ -255,15 +279,22 @@ export async function processNextJob(
             new Date(b.ends_at_utc).toISOString(),
             b.teacher_tz
           );
+          const prepNotes: string | null = b.session_expectation_notes?.trim() || null;
           await adapters.email.sendEmail({
             to: b.learner_email,
             subject: `Reminder (${minutesBefore}m): ${b.subject} Class`,
-            text: `Your class starts at ${learnerDisplay.fullLabel}. Join: ${adapters.config.publicWebUrl}/classroom/${b.id}`,
+            text: `Your class starts at ${learnerDisplay.fullLabel}.${
+              prepNotes ? `\n\nYour Session Expectations:\n${prepNotes}` : ''
+            }\n\nJoin: ${adapters.config.publicWebUrl}/classroom/${b.id}`,
           });
           await adapters.email.sendEmail({
             to: b.teacher_email,
-            subject: `Reminder (${minutesBefore}m): Teaching ${b.subject}`,
-            text: `Your class starts at ${teacherDisplay.fullLabel}. Join: ${adapters.config.publicWebUrl}/classroom/${b.id}`,
+            subject: `Reminder (${minutesBefore}m): Teaching ${b.subject} with ${b.learner_name}`,
+            text: `Your ${b.subject} class with ${b.learner_name} starts at ${teacherDisplay.fullLabel}.${
+              prepNotes
+                ? `\n\nStudent Session Expectations / Preparation Notes:\n${prepNotes}\n\nPlease review these topics ahead of class so you can come prepared.`
+                : ''
+            }\n\nJoin: ${adapters.config.publicWebUrl}/classroom/${b.id}`,
           });
         }
         break;

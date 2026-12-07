@@ -1701,6 +1701,17 @@ export default function LiveClassroomPage() {
             </Link>
           </div>
 
+          {joinData.sessionExpectationNotes && (
+            <div className="rounded-m3-lg bg-m3-primary-container-soft/75 border border-m3-primary-container p-4 space-y-1">
+              <div className="text-xs font-bold uppercase tracking-wide text-m3-on-primary-container">
+                {isTeacher ? 'Student Session Expectations (Prep Notes)' : 'Your Session Expectations'}
+              </div>
+              <p className="text-sm text-m3-on-surface whitespace-pre-wrap leading-relaxed">
+                {joinData.sessionExpectationNotes}
+              </p>
+            </div>
+          )}
+
           {mediaError && (
             <M3Alert tone="warning">
               <div className="flex flex-wrap items-center justify-between gap-2">

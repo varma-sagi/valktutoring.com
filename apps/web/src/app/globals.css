@@ -3,22 +3,22 @@
 @tailwind utilities;
 
 :root {
-  --m3-brand-blue: #4285F4;
-  --m3-brand-red: #EA4335;
-  --m3-brand-yellow: #FBBC05;
-  --m3-brand-green: #34A853;
-  --m3-primary: #1A73E8;
-  --m3-surface: #F8F9FA;
-  --m3-on-surface: #1F1F1F;
-  --m3-outline-variant: #DADCE0;
+  --m3-brand-blue: #355478;
+  --m3-brand-red: #B33A3A;
+  --m3-brand-yellow: #8F6524;
+  --m3-brand-green: #2E6F5E;
+  --m3-primary: #355478;
+  --m3-surface: #F7F9FB;
+  --m3-on-surface: #1A232E;
+  --m3-outline-variant: #D9E1EA;
   --m3-ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
 @layer base {
   html {
     font-family: 'Google Sans', 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #F8F9FA;
-    color: #1F1F1F;
+    background-color: #F7F9FB;
+    color: #1A232E;
   }
 
   body {
@@ -39,14 +39,9 @@
   .m3-google-bar {
     background: linear-gradient(
       90deg,
-      #4285F4 0%,
-      #4285F4 25%,
-      #EA4335 25%,
-      #EA4335 50%,
-      #FBBC05 50%,
-      #FBBC05 75%,
-      #34A853 75%,
-      #34A853 100%
+      #284260 0%,
+      #355478 55%,
+      #5E7FA4 100%
     );
   }
 

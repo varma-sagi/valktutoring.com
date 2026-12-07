@@ -20,6 +20,7 @@ import {
   Upload,
   Users,
   Video,
+  X,
 } from 'lucide-react';
 import { API_BASE_URL, apiFetch } from '@/lib/api';
 import { useViewerTimeZone } from '@/lib/timezone-context';
@@ -73,6 +74,10 @@ export default function StudentGuardianPortalPage() {
   const [activeTab, setActiveTab] = useState<'classes' | 'homework' | 'changes' | 'guardians' | 'book' | 'packages' | 'matching'>('classes');
   const [bookTeacherId, setBookTeacherId] = useState('');
   const [bookSubject, setBookSubject] = useState('Physics');
+  const [bookExpectationNotes, setBookExpectationNotes] = useState('');
+  const [pendingSlot, setPendingSlot] = useState<any | null>(null);
+  const [pendingQuerySlot, setPendingQuerySlot] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [slots, setSlots] = useState<any[]>([]);
   const [matchForm, setMatchForm] = useState({ subject: 'Mathematics', gradeOrLevel: 'Grade 11-12', goals: '', preferredSchedule: 'Weekdays 6pm' });
   const [notice, setNotice] = useState<string | null>(null);
@@ -137,9 +142,17 @@ export default function StudentGuardianPortalPage() {
       if (typeof window !== 'undefined') {
         const sp = new URLSearchParams(window.location.search);
         const queryTeacher = sp.get('teacherId');
+        const querySlot = sp.get('slot');
         const queryTab = sp.get('tab');
         if (queryTeacher) {
           setBookTeacherId(queryTeacher);
+          const matchedTeacher = tRes.teachers.find((t: any) => t.id === queryTeacher);
+          if (matchedTeacher?.subjects_json?.[0]) {
+            setBookSubject(matchedTeacher.subjects_json[0]);
+          }
+          if (querySlot) {
+            setPendingQuerySlot(querySlot);
+          }
           setActiveTab('book');
         } else if (queryTab === 'homework') {
           setActiveTab('homework');
@@ -161,34 +174,92 @@ export default function StudentGuardianPortalPage() {
   useEffect(() => {
     if (!bookTeacherId || !viewerTz) return;
     apiFetch(`/api/v1/public/teachers/${bookTeacherId}/slots?viewerTimeZone=${encodeURIComponent(viewerTz)}`)
-      .then((res) => setSlots(res.slots))
+      .then((res) => {
+        setSlots(res.slots);
+        if (pendingQuerySlot) {
+          const match = (res.slots ?? []).find((s: any) => s.startsAtUtc === pendingQuerySlot);
+          if (match) {
+            setPendingSlot(match);
+            setBookExpectationNotes('');
+            setModalError(null);
+          }
+          setPendingQuerySlot(null);
+        }
+      })
       .catch(() => setSlots([]));
-  }, [bookTeacherId, viewerTz]);
+  }, [bookTeacherId, viewerTz, pendingQuerySlot]);
 
-  async function handleBookSlot(slot: any) {
+  useEffect(() => {
+    if (!pendingSlot) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busyAction) {
+        setPendingSlot(null);
+        setModalError(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pendingSlot, busyAction]);
+
+  function openBookingModal(slot: any) {
+    setPendingSlot(slot);
+    setBookExpectationNotes('');
+    setModalError(null);
+  }
+
+  async function handleConfirmBookSlot(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pendingSlot) return;
     setBusyAction(true);
+    setModalError(null);
     setError(null);
     setNotice(null);
     try {
+      const trimmedNotes = bookExpectationNotes.trim();
       const res = await apiFetch('/api/v1/bookings', {
         method: 'POST',
         json: {
           learnerId: selectedLearnerId,
           teacherId: bookTeacherId,
-          subject: bookSubject,
-          startsAtUtc: slot.startsAtUtc,
-          endsAtUtc: slot.endsAtUtc,
+          subject: bookSubject.trim() || 'Tutoring',
+          startsAtUtc: pendingSlot.startsAtUtc,
+          endsAtUtc: pendingSlot.endsAtUtc,
           viewerTimeZone: viewerTz,
-          idempotencyKey: `web-${selectedLearnerId}-${slot.startsAtUtc}`,
+          ...(trimmedNotes ? { sessionExpectationNotes: trimmedNotes } : {}),
+          idempotencyKey: `web-${selectedLearnerId}-${pendingSlot.startsAtUtc}`,
         },
       });
-      setNotice(`Booked ${res.subject} for ${res.viewerDisplay.fullLabel}. Calendar invite generated.`);
+      setPendingSlot(null);
+      setBookExpectationNotes('');
+      setNotice(
+        trimmedNotes
+          ? `Booked ${res.subject} for ${res.viewerDisplay.fullLabel}. Your session expectation notes were emailed to your teacher and attached to class reminders.`
+          : `Booked ${res.subject} for ${res.viewerDisplay.fullLabel}. Calendar invite generated.`
+      );
       setActiveTab('classes');
       await loadAll(selectedLearnerId, viewerTz);
     } catch (err: any) {
-      setError(err.message);
+      setModalError(err.message);
     } finally {
       setBusyAction(false);
+    }
+  }
+
+  async function handleUpdateExpectations(bookingId: string, notes: string) {
+    setError(null);
+    try {
+      await apiFetch(`/api/v1/bookings/${bookingId}/expectations`, {
+        method: 'PATCH',
+        json: { sessionExpectationNotes: notes },
+      });
+      setNotice(
+        notes
+          ? 'Session expectation notes saved and emailed to your teacher so they can prepare.'
+          : 'Session expectation notes cleared.'
+      );
+      await loadAll(selectedLearnerId, viewerTz);
+    } catch (err: any) {
+      setError(err.message);
     }
   }
 
@@ -393,31 +464,31 @@ export default function StudentGuardianPortalPage() {
       {/* Balance Cards */}
       {balance && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <M3Card variant="elevated" accent="green" className="p-5">
+          <M3Card variant="elevated" accent="blue" className="p-5">
             <div className="flex items-start justify-between">
               <div>
-                <div className="text-xs font-bold uppercase tracking-wide text-m3-on-secondary-container">
+                <div className="text-xs font-bold uppercase tracking-wide text-m3-on-surface-variant">
                   Available Hours
                 </div>
-                <div className="mt-1.5 text-3xl font-bold text-m3-secondary">{balance.availableHoursDisplay}</div>
+                <div className="mt-1.5 text-3xl font-bold text-m3-primary">{balance.availableHoursDisplay}</div>
                 <div className="text-xs text-m3-on-surface-variant mt-1">{balance.availableMinutes} exact minutes ready</div>
               </div>
-              <span className="h-11 w-11 rounded-2xl bg-m3-secondary-container-soft text-m3-secondary flex items-center justify-center">
+              <span className="h-11 w-11 rounded-2xl bg-m3-primary-container-soft text-m3-primary flex items-center justify-center">
                 <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
               </span>
             </div>
           </M3Card>
 
-          <M3Card variant="elevated" accent="yellow" className="p-5">
+          <M3Card variant="elevated" accent="blue" className="p-5">
             <div className="flex items-start justify-between">
               <div>
-                <div className="text-xs font-bold uppercase tracking-wide text-m3-on-tertiary-container">
+                <div className="text-xs font-bold uppercase tracking-wide text-m3-on-surface-variant">
                   Reserved for Classes
                 </div>
-                <div className="mt-1.5 text-3xl font-bold text-m3-tertiary">{balance.reservedHoursDisplay}</div>
+                <div className="mt-1.5 text-3xl font-bold text-m3-on-surface">{balance.reservedHoursDisplay}</div>
                 <div className="text-xs text-m3-on-surface-variant mt-1">{balance.reservedMinutes} minutes held</div>
               </div>
-              <span className="h-11 w-11 rounded-2xl bg-m3-tertiary-container-soft text-m3-tertiary flex items-center justify-center">
+              <span className="h-11 w-11 rounded-2xl bg-m3-surface-container text-m3-primary flex items-center justify-center">
                 <Hourglass className="w-6 h-6" aria-hidden="true" />
               </span>
             </div>
@@ -426,13 +497,13 @@ export default function StudentGuardianPortalPage() {
           <M3Card variant="elevated" accent="blue" className="p-5">
             <div className="flex items-start justify-between">
               <div>
-                <div className="text-xs font-bold uppercase tracking-wide text-m3-on-primary-container">
+                <div className="text-xs font-bold uppercase tracking-wide text-m3-on-surface-variant">
                   Completed Learning
                 </div>
-                <div className="mt-1.5 text-3xl font-bold text-m3-primary">{balance.usedHoursDisplay}</div>
+                <div className="mt-1.5 text-3xl font-bold text-m3-on-surface">{balance.usedHoursDisplay}</div>
                 <div className="text-xs text-m3-on-surface-variant mt-1">{balance.usedMinutes} minutes completed</div>
               </div>
-              <span className="h-11 w-11 rounded-2xl bg-m3-primary-container-soft text-m3-primary flex items-center justify-center">
+              <span className="h-11 w-11 rounded-2xl bg-m3-surface-container text-m3-primary flex items-center justify-center">
                 <Clock className="w-6 h-6" aria-hidden="true" />
               </span>
             </div>
@@ -447,7 +518,7 @@ export default function StudentGuardianPortalPage() {
       <div
         role="tablist"
         aria-label="Learner portal sections"
-        className="flex flex-wrap gap-2 bg-white p-1.5 rounded-2xl sm:rounded-full border border-m3-outline-variant/70 shadow-m3-1 w-fit"
+        className="flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-m3-outline-variant/70 shadow-m3-1 w-fit max-w-full"
       >
         {(
           [
@@ -466,13 +537,13 @@ export default function StudentGuardianPortalPage() {
             type="button"
             aria-selected={activeTab === key}
             onClick={() => setActiveTab(key)}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition duration-150 ease-m3 ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-[13px] font-semibold whitespace-nowrap transition duration-150 ease-m3 ${
               activeTab === key
                 ? 'bg-m3-primary text-white shadow-m3-1'
                 : 'text-m3-on-surface-variant hover:bg-m3-surface-container hover:text-m3-on-surface'
             }`}
           >
-            <Icon className="w-4 h-4" aria-hidden="true" />
+            <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{label}</span>
           </button>
         ))}
@@ -526,6 +597,11 @@ export default function StudentGuardianPortalPage() {
                         onCancel={
                           b.status === 'CONFIRMED' && !b.endedForEveryoneAt && !b.ended_for_everyone_at
                             ? () => handleCancelBooking(b.id)
+                            : undefined
+                        }
+                        onUpdateExpectations={
+                          b.status === 'CONFIRMED' && !b.endedForEveryoneAt && !b.ended_for_everyone_at
+                            ? (notes) => handleUpdateExpectations(b.id, notes)
                             : undefined
                         }
                       />
@@ -784,7 +860,7 @@ export default function StudentGuardianPortalPage() {
                     <Calendar className="w-3.5 h-3.5 text-m3-primary shrink-0" aria-hidden="true" />
                     <span>{s.viewerDisplay.fullLabel}</span>
                   </div>
-                  <M3Button type="button" tone="blue" size="sm" fullWidth disabled={busyAction} onClick={() => handleBookSlot(s)}>
+                  <M3Button type="button" tone="blue" size="sm" fullWidth disabled={busyAction} onClick={() => openBookingModal(s)}>
                     Book a Session ({s.durationMinutes} min)
                   </M3Button>
                 </div>
@@ -933,6 +1009,116 @@ export default function StudentGuardianPortalPage() {
         <M3Alert tone="warning">
           Billing &amp; credit ledger access is restricted for your guardian link. Ask the learner to enable Billing permission in their Guardians settings.
         </M3Alert>
+      )}
+
+      {/* Booking Confirmation & Session Expectations Modal */}
+      {pendingSlot && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="book-session-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !busyAction) {
+              setPendingSlot(null);
+              setModalError(null);
+            }
+          }}
+        >
+          <M3Card variant="elevated" accent="blue" className="w-full max-w-lg p-6 space-y-5 shadow-m3-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <M3Chip tone="blue" className="mb-2">Confirm Slot &amp; Prep Notes</M3Chip>
+                <h2 id="book-session-modal-title" className="text-lg font-bold text-m3-on-surface">
+                  Book 1-on-1 Session
+                </h2>
+                <p className="text-xs text-m3-on-surface-variant mt-0.5">
+                  With{' '}
+                  <strong className="text-m3-on-surface">
+                    {teachers.find((t) => t.id === bookTeacherId)?.full_name ?? 'Selected Teacher'}
+                  </strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close booking modal"
+                disabled={busyAction}
+                onClick={() => {
+                  setPendingSlot(null);
+                  setModalError(null);
+                }}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-m3-on-surface-variant hover:bg-m3-surface-container transition"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="rounded-m3-lg bg-m3-primary-container-soft/75 border border-m3-primary-container px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm text-m3-on-primary-container">
+              <Calendar className="w-4 h-4 text-m3-primary shrink-0" aria-hidden="true" />
+              <div className="font-semibold">
+                {pendingSlot.viewerDisplay?.fullLabel}{' '}
+                <span className="font-normal text-m3-on-surface-variant">
+                  ({pendingSlot.durationMinutes} min)
+                </span>
+              </div>
+            </div>
+
+            {modalError && <M3Alert tone="error">{modalError}</M3Alert>}
+
+            <form onSubmit={handleConfirmBookSlot} className="space-y-4">
+              <label className="block text-sm">
+                <span className="font-semibold text-m3-on-surface">Subject</span>
+                <input
+                  required
+                  value={bookSubject}
+                  onChange={(e) => setBookSubject(e.target.value)}
+                  className="mt-1.5 w-full rounded-m3-md border border-m3-outline-variant bg-m3-surface-low px-4 py-2.5 text-sm text-m3-on-surface focus:bg-white"
+                />
+              </label>
+
+              <label className="block text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-m3-on-surface">
+                    Session Expectation &amp; Topic Notes{' '}
+                    <span className="font-normal text-m3-on-surface-variant">(Optional)</span>
+                  </span>
+                  <span className="text-xs text-m3-on-surface-variant">{bookExpectationNotes.length} / 1500</span>
+                </div>
+                <textarea
+                  rows={4}
+                  maxLength={1500}
+                  autoFocus
+                  value={bookExpectationNotes}
+                  onChange={(e) => setBookExpectationNotes(e.target.value)}
+                  placeholder="e.g. Want to focus on Projectile Motion numericals (Ch. 4) and clarify 2 questions from last week's friction worksheet..."
+                  className="mt-1.5 w-full rounded-m3-md border border-m3-outline-variant bg-m3-surface-low px-4 py-2.5 text-sm text-m3-on-surface focus:bg-white"
+                />
+                <span className="mt-1 block text-xs text-m3-on-surface-variant">
+                  Sent immediately to your teacher in the booking email and included in upcoming class reminders so they can come prepared.
+                </span>
+              </label>
+
+              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-m3-outline-variant/60">
+                <M3Button
+                  type="button"
+                  variant="outlined"
+                  tone="neutral"
+                  disabled={busyAction}
+                  onClick={() => {
+                    setPendingSlot(null);
+                    setModalError(null);
+                  }}
+                >
+                  Cancel
+                </M3Button>
+                <M3Button type="submit" tone="blue" disabled={busyAction}>
+                  <CalendarPlus className="w-4 h-4" aria-hidden="true" />
+                  {busyAction ? 'Booking...' : `Confirm & Book (${pendingSlot.durationMinutes} min)`}
+                </M3Button>
+              </div>
+            </form>
+          </M3Card>
+        </div>
       )}
     </div>
   );

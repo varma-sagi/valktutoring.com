@@ -10,59 +10,59 @@
  */
 
 export const M3_COLORS = {
-  // Brand seeds (expressive accents, stripes, icons, illustrations)
-  brandBlue: '#4285F4',
-  brandRed: '#EA4335',
-  brandYellow: '#FBBC05',
-  brandGreen: '#34A853',
+  // Brand seeds (single-color Academic Slate Blue system harmonized with VALK emblem)
+  brandBlue: '#355478',
+  brandRed: '#B33A3A',
+  brandYellow: '#8F6524',
+  brandGreen: '#2E6F5E',
 
-  // Primary (Blue) — WCAG AA accessible tonal roles
-  primary: '#1A73E8',
-  primaryHover: '#1557B0',
+  // Primary (Academic Slate Blue) — WCAG AA accessible tonal roles
+  primary: '#355478',
+  primaryHover: '#284260',
   onPrimary: '#FFFFFF',
-  primaryContainer: '#D2E3FC',
-  primaryContainerSoft: '#E8F0FE',
-  onPrimaryContainer: '#041E49',
+  primaryContainer: '#D6E3F0',
+  primaryContainerSoft: '#EEF3F8',
+  onPrimaryContainer: '#162B42',
 
-  // Secondary (Green) — Success, Vetted Active, Watch Replay
-  secondary: '#1E8E3E',
-  secondaryHover: '#137333',
+  // Secondary (Muted Sage Teal) — Semantic success & active states only
+  secondary: '#2E6F5E',
+  secondaryHover: '#235749',
   onSecondary: '#FFFFFF',
-  secondaryContainer: '#CEEAD6',
-  secondaryContainerSoft: '#E6F4EA',
-  onSecondaryContainer: '#0D652D',
+  secondaryContainer: '#CFE5DF',
+  secondaryContainerSoft: '#EAF3F0',
+  onSecondaryContainer: '#153E34',
 
-  // Tertiary (Yellow / Amber) — Reserved time, Warnings, Highlights
-  tertiary: '#B06000',
+  // Tertiary (Muted Warm Ochre) — Semantic warnings only
+  tertiary: '#8F6524',
   onTertiary: '#FFFFFF',
-  tertiaryContainer: '#FEEFC3',
-  tertiaryContainerSoft: '#FEF7E0',
-  onTertiaryContainer: '#693900',
+  tertiaryContainer: '#F2E2BE',
+  tertiaryContainerSoft: '#FBF5E8',
+  onTertiaryContainer: '#543A0E',
 
-  // Error / Alert (Red) — Recording Active, Destructive, Errors
-  error: '#D93025',
-  errorHover: '#A50E0E',
+  // Error / Alert (Muted Terracotta Red) — Destructive actions & errors only
+  error: '#B33A3A',
+  errorHover: '#8F2A2A',
   onError: '#FFFFFF',
-  errorContainer: '#FAD2CF',
-  errorContainerSoft: '#FCE8E6',
-  onErrorContainer: '#8C1D18',
+  errorContainer: '#F4D0D0',
+  errorContainerSoft: '#FBECEC',
+  onErrorContainer: '#6E1B1B',
 
-  // Material 3 Surface Hierarchy (white & soft neutral surfaces)
+  // Material 3 Cool-Neutral Surface Hierarchy
   background: '#FFFFFF',
-  surface: '#F8F9FA',
+  surface: '#F7F9FB',
   surfaceContainerLowest: '#FFFFFF',
-  surfaceContainerLow: '#F8F9FA',
-  surfaceContainer: '#F1F3F4',
-  surfaceContainerHigh: '#E8EAED',
-  surfaceContainerHighest: '#DADCE0',
+  surfaceContainerLow: '#F7F9FB',
+  surfaceContainer: '#EFF3F7',
+  surfaceContainerHigh: '#E5EBF1',
+  surfaceContainerHighest: '#D8E0E8',
 
   // Typography & Outlines
-  onSurface: '#1F1F1F',
-  onSurfaceVariant: '#444746',
-  outline: '#747775',
-  outlineVariant: '#DADCE0',
-  inverseSurface: '#202124',
-  inverseOnSurface: '#F8F9FA',
+  onSurface: '#1A232E',
+  onSurfaceVariant: '#4C5968',
+  outline: '#7A8796',
+  outlineVariant: '#D9E1EA',
+  inverseSurface: '#1E2936',
+  inverseOnSurface: '#F7F9FB',
 } as const;
 
 export const M3_TYPOGRAPHY = {

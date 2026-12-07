@@ -119,7 +119,12 @@ export const createBookingSchema = z.object({
   startsAtUtc: z.string().datetime(),
   endsAtUtc: z.string().datetime(),
   viewerTimeZone: ianaZoneSchema.optional(),
+  sessionExpectationNotes: z.string().trim().max(1500).optional(),
   idempotencyKey: z.string().min(4).max(128).optional(),
+});
+
+export const updateBookingExpectationsSchema = z.object({
+  sessionExpectationNotes: z.string().trim().max(1500),
 });
 
 export const rescheduleBookingSchema = z.object({

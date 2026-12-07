@@ -4,8 +4,8 @@
   "description": "VALK: Value-Added Learning for Kids — 1-on-1 live online tutoring across web, Android, and iOS.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F8F9FA",
-  "theme_color": "#4285F4",
+  "background_color": "#F7F9FB",
+  "theme_color": "#355478",
   "icons": [
     {
       "src": "/icon-192.png",

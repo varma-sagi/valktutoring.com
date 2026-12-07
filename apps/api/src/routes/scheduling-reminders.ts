@@ -815,8 +815,9 @@ export function registerSchedulingAndRemindersRoutes(app: FastifyInstance, ctx: 
         await tx.query(
           `INSERT INTO bookings (
              id, learner_user_id, booked_by_user_id, teacher_user_id, subject,
-             starts_at_utc, ends_at_utc, duration_minutes, status, rescheduled_from_booking_id
-           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'CONFIRMED',$9)`,
+             starts_at_utc, ends_at_utc, duration_minutes, status, rescheduled_from_booking_id,
+             session_expectation_notes
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'CONFIRMED',$9,$10)`,
           [
             replacementId,
             reqRow.learner_user_id,
@@ -827,6 +828,7 @@ export function registerSchedulingAndRemindersRoutes(app: FastifyInstance, ctx: 
             reqRow.proposed_ends_at_utc,
             reqRow.duration_minutes,
             reqRow.booking_id,
+            lockedBooking.rows[0].session_expectation_notes ?? null,
           ]
         );
 
@@ -943,7 +945,7 @@ export function registerSchedulingAndRemindersRoutes(app: FastifyInstance, ctx: 
       }
 
       const rRes = await ctx.db.query(
-        `SELECT r.*, b.teacher_user_id, b.learner_user_id, b.subject, b.duration_minutes, b.status AS booking_status
+        `SELECT r.*, b.teacher_user_id, b.learner_user_id, b.subject, b.duration_minutes, b.status AS booking_status, b.session_expectation_notes
          FROM booking_change_requests r JOIN bookings b ON b.id = r.booking_id
          WHERE r.id = $1`,
         [requestId]
@@ -977,9 +979,9 @@ export function registerSchedulingAndRemindersRoutes(app: FastifyInstance, ctx: 
             );
             appliedBookingId = crypto.randomUUID();
             await tx.query(
-              `INSERT INTO bookings (id, learner_user_id, booked_by_user_id, teacher_user_id, subject, starts_at_utc, ends_at_utc, duration_minutes, status, rescheduled_from_booking_id)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'CONFIRMED',$9)`,
-              [appliedBookingId, reqRow.learner_user_id, req.authUser!.id, reqRow.teacher_user_id, reqRow.subject, nextStart, nextEnd, reqRow.duration_minutes, reqRow.booking_id]
+              `INSERT INTO bookings (id, learner_user_id, booked_by_user_id, teacher_user_id, subject, starts_at_utc, ends_at_utc, duration_minutes, status, rescheduled_from_booking_id, session_expectation_notes)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'CONFIRMED',$9,$10)`,
+              [appliedBookingId, reqRow.learner_user_id, req.authUser!.id, reqRow.teacher_user_id, reqRow.subject, nextStart, nextEnd, reqRow.duration_minutes, reqRow.booking_id, reqRow.session_expectation_notes ?? null]
             );
             await tx.query(
               `INSERT INTO classroom_sessions (booking_id, room_provider, room_id) VALUES ($1,$2,$3)`,
@@ -1424,6 +1426,7 @@ export function registerSchedulingAndRemindersRoutes(app: FastifyInstance, ctx: 
         title: `${b.subject} — ${b.learner_name}`,
         subject: b.subject,
         learnerName: b.learner_name,
+        sessionExpectationNotes: b.session_expectation_notes ?? null,
         startsAtUtc: sIso,
         endsAtUtc: eIso,
         durationMinutes: b.duration_minutes,
